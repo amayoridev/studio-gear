@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Gear – Quản lý thiết bị</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#e8ecef;--ink:#18212b;--tape:#f5c400;--card:#fff;--line:#c9d1d8;--mute:#5b6773}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0}
+header{background:var(--ink);color:#fff;border-bottom:6px solid var(--tape)}
+.bar{max-width:1200px;margin:auto;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:26px;font-weight:800;letter-spacing:-.5px}
+header small{color:#aab4be;display:block;font-size:13px}
+main{max-width:1200px;margin:auto;padding:22px 20px 60px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:2px solid var(--ink);background:#fff;padding:8px 14px;border-radius:4px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--wall)}
+.btn.pri{background:var(--tape);box-shadow:3px 3px 0 var(--ink)}
+.btn.pri:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+header .btn{border-color:#fff;background:transparent;color:#fff}
+header .btn:hover{background:#ffffff22}
+.btn.danger{border-color:#d33a3a;color:#d33a3a}
+:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.tools input[type=search]{flex:1 1 240px;padding:9px 12px;border:2px solid var(--ink);border-radius:4px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:3px 12px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/3;background:repeating-linear-gradient(45deg,#dde3e8,#dde3e8 10px,#e8ecef 10px,#e8ecef 20px);display:grid;place-items:center;color:var(--mute);font-size:13px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.body{padding:12px 14px;flex:1}
+.body h3{font-size:18px;line-height:1.2;margin-bottom:4px}
+.meta{color:var(--mute);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;margin:8px 0 4px}
+.note{font-size:13px;margin-top:6px}
+.acts{display:flex;gap:8px;padding:0 14px 12px}
+.acts .btn{padding:4px 10px;font-size:13px}
+.empty{padding:50px 10px;text-align:center;color:var(--mute);grid-column:1/-1}
+dialog{border:2px solid var(--ink);border-radius:6px;padding:0;width:min(480px,94vw);background:#fff}
+dialog::backdrop{background:#18212b99}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h2{font-size:22px}
+label{display:grid;gap:4px;font-weight:500;font-size:14px}
+label input,label select,label textarea{border:1.5px solid var(--line);border-radius:4px;padding:8px 10px;background:#fff;font-weight:400}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.custom{display:none;grid-template-columns:1fr 64px;gap:10px;align-items:end}
+.custom.show{display:grid}
+.custom input[type=color]{padding:2px;height:38px}
+.preview{max-height:150px;border-radius:4px;border:1px solid var(--line);display:none;object-fit:cover;width:100%}
+.err{color:#d33a3a;font-size:14px;min-height:20px}
+.foot{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:4px;display:none}
+@media(prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div><h1>Studio Gear</h1><small>Danh sách thiết bị &amp; tình trạng</small></div>
+  <button class="btn" id="authBtn">Đăng nhập admin</button>
+</div></header>
+<main>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Tìm theo tên, loại, serial, vị trí" aria-label="Tìm thiết bị">
+    <button class="btn pri" id="addBtn" hidden>Thêm thiết bị</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<dialog id="loginDlg"><form id="loginForm">
+  <h2>Đăng nhập admin</h2>
+  <label>Tài khoản<input name="username" required autocomplete="username"></label>
+  <label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label>
+  <div class="err" id="loginErr"></div>
+  <div class="foot"><button type="button" class="btn" data-close>Huỷ</button><button class="btn pri">Đăng nhập</button></div>
+</form></dialog>
+
+<dialog id="itemDlg"><form id="itemForm">
+  <h2 id="itemTitle">Thêm thiết bị</h2>
+  <label>Tên thiết bị<input name="name" required maxlength="120"></label>
+  <div class="row">
+    <label>Loại<input name="category" placeholder="Đèn, Máy ảnh, Lens…" maxlength="60"></label>
+    <label>Số serial<input name="serial" maxlength="60"></label>
+  </div>
+  <label>Vị trí<input name="location" placeholder="Tủ A, Kệ 2…" maxlength="80"></label>
+  <label>Trạng thái
+    <select id="statusSel"></select>
+  </label>
+  <div class="custom" id="custom">
+    <label>Tên trạng thái mới<input id="cName" maxlength="40" placeholder="VD: Đang gửi hãng"></label>
+    <label>Màu<input id="cColor" type="color" value="#64748b"></label>
+  </div>
+  <label>Ghi chú<textarea name="note" rows="2" maxlength="500"></textarea></label>
+  <label>Hình ảnh<input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+  <img class="preview" id="preview" alt="Xem trước ảnh">
+  <label id="rmWrap" style="display:none;grid-auto-flow:column;justify-content:start;gap:8px"><input type="checkbox" id="rmImg">Xoá ảnh hiện tại</label>
+  <div class="err" id="itemErr"></div>
+  <div class="foot"><button type="button" class="btn" data-close>Huỷ</button><button class="btn pri">Lưu thiết bị</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=localStorage.getItem('sg_token'),statuses=[],items=[],filter='',editing=null,timer;
+
+async function api(url,opt={}){
+  opt.headers={...(opt.headers||{})};
+  if(token)opt.headers.Authorization='Bearer '+token;
+  const r=await fetch(url,opt);
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401&&token){setToken(null);render()}
+  if(!r.ok)throw new Error(d.error||'Lỗi '+r.status);
+  return d;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(timer);timer=setTimeout(()=>t.style.display='none',2500)}
+function setToken(t){token=t;t?localStorage.setItem('sg_token',t):localStorage.removeItem('sg_token');
+  $('#authBtn').textContent=t?'Đăng xuất':'Đăng nhập admin';$('#addBtn').hidden=!t}
+
+async function loadStatuses(){statuses=await api('/api/statuses');
+  $('#chips').innerHTML=`<button class="chip ${filter?'':'on'}" data-s="">Tất cả</button>`+
+    statuses.map(s=>`<button class="chip ${filter===s.name?'on':''}" data-s="${esc(s.name)}"><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)}</button>`).join('')}
+async function loadItems(){
+  const p=new URLSearchParams();if($('#q').value)p.set('q',$('#q').value);if(filter)p.set('status',filter);
+  items=await api('/api/equipment?'+p);render()}
+function render(){
+  $('#grid').innerHTML=items.length?items.map(i=>`<article class="card">
+    <div class="thumb">${i.imageId?`<img loading="lazy" src="/api/images/${i.imageId}" alt="${esc(i.name)}">`:'Chưa có ảnh'}</div>
+    <div class="body"><h3>${esc(i.name)}</h3>
+      <div class="meta">${esc([i.category,i.serial&&'S/N '+i.serial].filter(Boolean).join(' – '))}</div>
+      <div class="pill"><span class="dot" style="background:${esc(i.status?.color)}"></span>${esc(i.status?.name)}</div>
+      ${i.location?`<div class="meta">Vị trí: ${esc(i.location)}</div>`:''}
+      ${i.note?`<div class="note">${esc(i.note)}</div>`:''}</div>
+    ${token?`<div class="acts"><button class="btn" data-edit="${i._id}">Sửa</button><button class="btn danger" data-del="${i._id}">Xoá</button></div>`:''}
+  </article>`).join(''):`<div class="empty">${token?'Chưa có thiết bị nào. Bấm “Thêm thiết bị” để bắt đầu.':'Không tìm thấy thiết bị.'}</div>`}
+
+function fillStatusSel(sel){
+  $('#statusSel').innerHTML=statuses.map(s=>`<option ${s.name===sel?'selected':''}>${esc(s.name)}</option>`).join('')+'<option value="__custom">+ Trạng thái tùy chỉnh…</option>';
+  $('#custom').classList.remove('show')}
+function openItem(it){
+  editing=it;$('#itemForm').reset();$('#itemErr').textContent='';
+  $('#itemTitle').textContent=it?'Sửa thiết bị':'Thêm thiết bị';
+  for(const k of['name','category','serial','location','note'])$('#itemForm').elements[k].value=it?.[k]||'';
+  fillStatusSel(it?.status?.name);
+  const pv=$('#preview');pv.style.display=it?.imageId?'block':'none';pv.src=it?.imageId?'/api/images/'+it.imageId:'';
+  $('#rmWrap').style.display=it?.imageId?'grid':'none';
+  $('#itemDlg').showModal()}
+
+$('#statusSel').onchange=e=>$('#custom').classList.toggle('show',e.target.value==='__custom');
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;
+  if(f.size>5*1024*1024){$('#itemErr').textContent='Ảnh tối đa 5MB';e.target.value='';return}
+  $('#itemErr').textContent='';$('#preview').src=URL.createObjectURL(f);$('#preview').style.display='block'};
+$('#itemForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  let name=$('#statusSel').value,color='';
+  if(name==='__custom'){name=$('#cName').value.trim();color=$('#cColor').value;
+    if(!name){$('#itemErr').textContent='Nhập tên trạng thái tùy chỉnh';return}}
+  else color=statuses.find(s=>s.name===name)?.color||'';
+  fd.set('statusName',name);fd.set('statusColor',color);
+  if($('#rmImg').checked)fd.set('removeImage','1');
+  if(!$('#file').files.length)fd.delete('image');
+  try{
+    await api(editing?'/api/equipment/'+editing._id:'/api/equipment',{method:editing?'PUT':'POST',body:fd});
+    $('#itemDlg').close();toast('Đã lưu thiết bị');await loadStatuses();await loadItems();
+  }catch(err){$('#itemErr').textContent=err.message}};
+
+$('#loginForm').onsubmit=async e=>{
+  e.preventDefault();
+  try{const d=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+    setToken(d.token);$('#loginDlg').close();e.target.reset();$('#loginErr').textContent='';render()}
+  catch(err){$('#loginErr').textContent=err.message}};
+$('#authBtn').onclick=()=>{if(token){setToken(null);render();toast('Đã đăng xuất')}else $('#loginDlg').showModal()};
+$('#addBtn').onclick=()=>openItem(null);
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.matches('[data-close]'))t.closest('dialog').close();
+  if(t.closest('.chip')){filter=t.closest('.chip').dataset.s;await loadStatuses();loadItems()}
+  if(t.dataset.edit)openItem(items.find(i=>i._id===t.dataset.edit));
+  if(t.dataset.del){const i=items.find(x=>x._id===t.dataset.del);
+    if(confirm(`Xoá “${i.name}”?`)){try{await api('/api/equipment/'+i._id,{method:'DELETE'});toast('Đã xoá thiết bị');loadItems()}catch(err){toast(err.message)}}}
+});
+let st;$('#q').oninput=()=>{clearTimeout(st);st=setTimeout(loadItems,250)};
+
+setToken(token);
+Promise.all([loadStatuses(),loadItems()]).catch(e=>toast(e.message));
+</script>
+</body>
+</html>
